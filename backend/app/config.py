@@ -1,12 +1,16 @@
+from pathlib import Path
 from typing import List, Union
 import json
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_BACKEND_DIR = Path(__file__).resolve().parent.parent
+_ENV_FILE_PATH = _BACKEND_DIR / ".env"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(_ENV_FILE_PATH),
         env_file_encoding="utf-8",
         extra="ignore"
     )
@@ -24,6 +28,10 @@ class Settings(BaseSettings):
     # Hugging Face evaluation models
     HHEM_MODEL_NAME: str = "vectara/hallucination_evaluation_model"
     DEVICE: str = "auto"  # "auto", "cuda", or "cpu"
+
+    # Gemini API Configuration (for live Batch Evaluation)
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
 
     # CORS & Network
     CORS_ORIGINS: Union[List[str], str] = [
@@ -62,3 +70,19 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+_INITIAL_GEMINI_API_KEY: str = (settings.GEMINI_API_KEY or "").strip()
+_INITIAL_GEMINI_MODEL: str = (settings.GEMINI_MODEL or "gemini-2.5-flash").strip()
+
+
+def get_fresh_gemini_api_key() -> str:
+    """Reads GEMINI_API_KEY dynamically from process env or .env file without stale caching."""
+    if (settings.GEMINI_API_KEY or "").strip() != _INITIAL_GEMINI_API_KEY:
+        return (settings.GEMINI_API_KEY or "").strip()
+    return (Settings().GEMINI_API_KEY or "").strip()
+
+
+def get_fresh_gemini_model() -> str:
+    """Reads GEMINI_MODEL dynamically from process env or .env file."""
+    if (settings.GEMINI_MODEL or "").strip() != _INITIAL_GEMINI_MODEL:
+        return (settings.GEMINI_MODEL or "").strip() or "gemini-2.5-flash"
+    return (Settings().GEMINI_MODEL or "").strip() or "gemini-2.5-flash"

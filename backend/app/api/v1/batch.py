@@ -27,6 +27,7 @@ from app.services.batch_service import (
     BatchService,
     validate_and_parse_csv,
 )
+from app.services.chatbot_client import ChatbotClientError
 
 logger = logging.getLogger("verifa.api.batch")
 router = APIRouter()
@@ -35,37 +36,65 @@ router = APIRouter()
 @router.post("/upload", response_model=BatchJobResponse, status_code=status.HTTP_202_ACCEPTED)
 async def upload_batch_csv(
     background_tasks: BackgroundTasks,
-    file: UploadFile = File(..., description="CSV file with 'prompt' and 'response' columns"),
+    file: UploadFile = File(..., description="CSV file with 'prompt' (and 'response' for offline mode)"),
     chatbot_id: Optional[str] = Form(None, description="Optional chatbot to associate with this batch"),
+    evaluation_mode: Optional[str] = Form(None, description="Execution mode: 'gemini', 'chatbot', or 'offline'"),
     current_user: User = Depends(get_current_user),
     eval_registry: EvaluationRegistry = Depends(get_eval_registry),
     db: AsyncSession = Depends(get_db),
 ):
     """Uploads a CSV file to initiate an asynchronous batch evaluation job."""
-    if not file.filename.lower().endswith(".csv"):
+    if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid file format. Only CSV (.csv) files are supported.",
         )
 
+    clean_chatbot_id = chatbot_id.strip() if chatbot_id and chatbot_id.strip() else None
+    clean_mode = evaluation_mode.strip().lower() if evaluation_mode and evaluation_mode.strip() else None
+
+    if clean_mode is not None and clean_mode not in ("gemini", "chatbot", "offline"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid evaluation_mode. Must be 'gemini', 'chatbot', or 'offline'.",
+        )
+
+    is_live_mode = (clean_mode in ("gemini", "chatbot")) or (
+        clean_chatbot_id is not None and clean_mode != "offline"
+    )
+
+    batch_service = BatchService(db=db, eval_registry=eval_registry)
+
+    # Pre-flight validation: verify Gemini / Chatbot API key and availability BEFORE processing CSV
+    target_config = {"mode": "offline", "is_gemini": False}
+    if is_live_mode:
+        try:
+            target_config = await batch_service.validate_batch_target(
+                user_id=current_user.id,
+                chatbot_id=clean_chatbot_id,
+                evaluation_mode=clean_mode or "chatbot",
+            )
+        except ChatbotClientError as e:
+            raise HTTPException(
+                status_code=e.status_code or status.HTTP_400_BAD_REQUEST,
+                detail=str(e),
+            )
+
     file_bytes = await file.read()
     try:
-        rows = validate_and_parse_csv(file_bytes)
+        rows = validate_and_parse_csv(file_bytes, require_response=not is_live_mode)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
 
-    batch_service = BatchService(db=db, eval_registry=eval_registry)
-    clean_chatbot_id = chatbot_id.strip() if chatbot_id and chatbot_id.strip() else None
-
     # Create batch job in DB
     batch_job = await batch_service.create_batch_job(
         user_id=current_user.id,
         file_name=file.filename,
         total_cases=len(rows),
-        chatbot_id=clean_chatbot_id,
+        chatbot_id=clean_chatbot_id if clean_mode != "gemini" else None,
     )
 
     # Dispatch asynchronous background evaluation using existing Phase 3 engine
@@ -73,9 +102,10 @@ async def upload_batch_csv(
         BatchService.process_batch_background,
         batch_job.id,
         current_user.id,
-        clean_chatbot_id,
+        clean_chatbot_id if clean_mode != "gemini" else None,
         rows,
         eval_registry,
+        target_config,
     )
 
     return await batch_service.get_batch_job_detail(batch_job.id, current_user.id)

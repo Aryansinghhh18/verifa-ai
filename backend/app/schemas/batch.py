@@ -40,6 +40,7 @@ class BatchJobResponse(BaseModel):
     failed_cases: int
     created_at: datetime
     completed_at: Optional[datetime] = None
+    error_message: Optional[str] = None
     summary: Optional[BatchSummary] = None
     results: List[BatchRowResult] = Field(default_factory=list)
 
@@ -52,3 +53,4 @@ class BatchJobProgress(BaseModel):
     completed_cases: int
     failed_cases: int
     progress_percentage: float = 0.0
+    error_message: Optional[str] = None
