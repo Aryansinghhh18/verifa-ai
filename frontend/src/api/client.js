@@ -1,7 +1,41 @@
 import axios from 'axios';
 
+/**
+ * Resolves and normalizes the centralized backend API base URL.
+ * - Production: reads VITE_API_BASE_URL (or legacy VITE_API_URL) and ensures a single '/api/v1' suffix.
+ * - Local dev: falls back to relative '/api/v1' so Vite's dev proxy handles requests.
+ */
+const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL;
+
+export const resolveApiBaseUrl = (url = rawBaseUrl) => {
+  if (!url || !String(url).trim()) {
+    return '/api/v1';
+  }
+
+  let clean = String(url).trim().replace(/\/+$/, '');
+  if (clean.endsWith('/api/v1')) {
+    return clean;
+  }
+  if (clean.endsWith('/api')) {
+    return `${clean}/v1`;
+  }
+  return `${clean}/api/v1`;
+};
+
+export const API_BASE_URL = resolveApiBaseUrl();
+
+export const BACKEND_ROOT_URL = (() => {
+  if (!rawBaseUrl || !String(rawBaseUrl).trim()) {
+    return '';
+  }
+  return String(rawBaseUrl)
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/api(?:\/v1)?$/, '');
+})();
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api/v1',
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },

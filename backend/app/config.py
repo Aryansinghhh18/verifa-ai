@@ -62,11 +62,36 @@ class Settings(BaseSettings):
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def assemble_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:
-        if isinstance(v, str) and not v.startswith("["):
-            return [i.strip() for i in v.split(",")]
-        elif isinstance(v, str) and v.startswith("["):
-            return json.loads(v)
-        return v
+        default_dev_origins = [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:5174",
+            "http://127.0.0.1:5174",
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+            "http://localhost:4173",
+            "http://127.0.0.1:4173",
+        ]
+        parsed: List[str] = []
+        if isinstance(v, str):
+            raw = v.strip()
+            if raw.startswith("["):
+                try:
+                    parsed = json.loads(raw)
+                except Exception:
+                    parsed = [i.strip().strip("'\"") for i in raw.strip("[]").split(",") if i.strip()]
+            elif raw:
+                parsed = [i.strip().strip("'\"") for i in raw.split(",") if i.strip()]
+        elif isinstance(v, list):
+            parsed = [str(i).strip() for i in v if str(i).strip()]
+
+        # Never allow unrestricted '*' wildcard when allow_credentials=True; strip trailing slashes
+        normalized = [
+            origin.rstrip("/")
+            for origin in parsed
+            if origin and origin.strip() != "*"
+        ]
+        return list(dict.fromkeys(default_dev_origins + normalized))
 
 
 settings = Settings()

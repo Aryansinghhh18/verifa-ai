@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { 
   ShieldCheck, 
   Activity, 
@@ -105,18 +106,18 @@ export default function LandingPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <a 
-              href="/login" 
+            <Link
+              to="/login"
               className="px-4 py-2 text-sm font-semibold text-slate-200 hover:text-white border border-surface-border rounded-lg bg-surface-card hover:bg-surface-hover transition-colors"
             >
               Sign In
-            </a>
-            <a 
-              href="/register" 
+            </Link>
+            <Link
+              to="/register"
               className="px-4 py-2 text-sm font-semibold text-black bg-brand-yellow hover:bg-brand-gold rounded-lg transition-all shadow-glow-yellow flex items-center gap-1.5"
             >
               Get Started <ArrowRight className="w-4 h-4" />
-            </a>
+            </Link>
           </div>
         </div>
       </nav>
@@ -142,18 +143,18 @@ export default function LandingPage() {
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <a
-              href="/register"
+            <Link
+              to="/register"
               className="w-full sm:w-auto px-8 py-3.5 bg-brand-yellow hover:bg-brand-gold text-black font-bold text-base rounded-xl transition-all shadow-glow-yellow flex items-center justify-center gap-2"
             >
               Start Evaluating <ArrowRight className="w-5 h-5" />
-            </a>
-            <a
-              href="/login"
+            </Link>
+            <Link
+              to="/login"
               className="w-full sm:w-auto px-8 py-3.5 bg-surface-card hover:bg-surface-elevated text-slate-200 border border-surface-border font-semibold text-base rounded-xl transition-colors flex items-center justify-center gap-2"
             >
               Sign In to Dashboard
-            </a>
+            </Link>
           </div>
 
           {/* Quick Stats Banner */}

@@ -43,10 +43,12 @@ export default function LoginPage() {
         errorMsg = detail.msg || detail.message || JSON.stringify(detail);
       } else if (err.response?.data?.message) {
         errorMsg = err.response.data.message;
+      } else if (err.code === 'ECONNABORTED' || err.message?.toLowerCase().includes('timeout')) {
+        errorMsg = 'Request timed out while contacting the backend server. Please try again.';
       } else if (err.code === 'ERR_NETWORK' || !err.response) {
-        errorMsg = 'Cannot connect to backend server. Please verify the FastAPI backend is running on http://127.0.0.1:8000.';
-      } else if (err.response?.status === 500 || err.response?.status === 502 || err.response?.status === 504) {
-        errorMsg = 'Backend server communication error. Please ensure the backend is running.';
+        errorMsg = 'Cannot connect to backend server. Please ensure the backend service is running and reachable.';
+      } else if (err.response?.status === 500 || err.response?.status === 502 || err.response?.status === 503 || err.response?.status === 504) {
+        errorMsg = 'Backend server communication error. Please try again in a moment.';
       }
 
       setError(errorMsg);
